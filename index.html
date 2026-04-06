@@ -675,28 +675,41 @@ function addMsg(nick, avi, text, sys=false) {
   c.scrollTop = c.scrollHeight;
 }
 function addSys(t) { if(t) addMsg('','',t,true); }
-
 function handleKey(e) { if (e.key==='Enter') sendMessage(); }
-function sendMessage() {
-  const inp = document.getElementById('chatInput');
-  const t = inp.value.trim(); if (!t) return;
-  addMsg('나','😤',t); inp.value='';
-  setTimeout(() => {
-    const reacts = ['ㅇㅇ 나도','진짜...','공감 100','버텨요 🙏','같이 존버해요','내 얘기야 이거','화이팅!!','다음 달은 진짜 감'];
-    addMsg(
-      nicks[Math.floor(Math.random()*nicks.length)],
-      avts[Math.floor(Math.random()*avts.length)],
-      reacts[Math.floor(Math.random()*reacts.length)]
-    );
-  }, 800+Math.random()*1500);
-}
 
-[{n:'물린개미',a:'🐹',t:'비트 언제 올라요... 제발'},
- {n:'존버왕',a:'🦁',t:'3년 물린 내가 할 말은 아니지만 버텨'},
- {n:'코린이999',a:'🐸',t:'오늘도 차트 안 보기 성공 ㅎ'},
- {n:'버티기장인',a:'🐻',t:'30% 물렸는데 마음이 편안해졌어요 이상함'},
- {n:'낙관주의자',a:'🦄',t:'다음 달은 진짜 간다'}]
-.forEach((m,i) => setTimeout(()=>addMsg(m.n,m.a,m.t), i*300));
+// ── Firebase ──
+import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js").then(({ initializeApp }) => {
+  import("https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js").then(({ getDatabase, ref, push, onChildAdded }) => {
+
+    const app = initializeApp({
+      apiKey: "AIzaSyBAUalDqV4cwEgVgXoSQ8rPCHMB5PzXNwU",
+      authDomain: "jonber-e7ed1.firebaseapp.com",
+      databaseURL: "https://jonber-e7ed1-default-rtdb.firebaseio.com",
+      projectId: "jonber-e7ed1",
+      storageBucket: "jonber-e7ed1.firebasestorage.app",
+      messagingSenderId: "490189167094",
+      appId: "1:490189167094:web:fe668c12b525dac45c8fd7"
+    });
+
+    const db = getDatabase(app);
+    const chatRef = ref(db, 'messages');
+
+    window.sendMessage = function() {
+      const inp = document.getElementById('chatInput');
+      const t = inp.value.trim(); if (!t) return;
+      const nick = nicks[Math.floor(Math.random()*nicks.length)];
+      const avi = avts[Math.floor(Math.random()*avts.length)];
+      push(chatRef, { nick, avi, text: t, time: Date.now() });
+      inp.value = '';
+    };
+
+    onChildAdded(chatRef, (snapshot) => {
+      const m = snapshot.val();
+      addMsg(m.nick, m.avi, m.text);
+    });
+
+  });
+});
 
 const autoM = [
   ['손못팜','🐯','오늘 -5% 더 맞음 ㅋㅋ 해탈했어'],
