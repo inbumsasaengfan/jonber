@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>존버실 — 다같이 버텨보자</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@300;400;700&display=swap');
+
+  :root {
+    --red: #ff3535;
+    --dark-red: #8b0000;
+    --green: #00c853;
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --text: #e8e8f0;
+    --muted: #666680;
+    --gold: #f5c518;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      radial-gradient(ellipse at 20% 50%, rgba(139,0,0,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(255,53,53,0.05) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #candle-bg {
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 0; overflow: hidden;
+  }
+
+  .falling-candle {
+    position: absolute; width: 6px; background: var(--red);
+    border-radius: 1px; opacity: 0; animation: fallDown linear infinite;
+  }
+  .falling-candle::before, .falling-candle::after {
+    content: ''; position: absolute; left: 50%;
+    transform: translateX(-50%); width: 1px; background: rgba(255,53,53,0.5);
+  }
+  .falling-candle::before { bottom: 100%; height: 8px; }
+  .falling-candle::after { top: 100%; height: 12px; }
+
+  @keyframes fallDown {
+    0% { transform: translateY(-60px); opacity: 0; }
+    10% { opacity: 0.4; } 90% { opacity: 0.2; }
+    100% { transform: translateY(110vh); opacity: 0; }
+  }
+
+  /* 로딩 */
+  #loadingOverlay {
+    position: fixed; inset: 0; background: var(--bg); z-index: 999;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 16px; transition: opacity 0.4s;
+  }
+  #loadingOverlay.hidden { opacity: 0; pointer-events: none; }
+  .loading-emoji { font-size: 48px; animation: loadPulse 1s ease-in-out infinite; }
+  @keyframes loadPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+  .loading-text { font-family: 'Black Han Sans', sans-serif; font-size: 16px; color: var(--muted); }
+
+  /* 저장 토스트 */
+  .save-toast {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    background: var(--surface2); border: 1px solid var(--green);
+    color: var(--green); font-size: 11px; padding: 6px 14px;
+    border-radius: 20px; z-index: 500; opacity: 0;
+    transition: opacity 0.3s; pointer-events: none;
+  }
+  .save-toast.show { opacity: 1; }
+
+  header {
+    position: relative; z-index: 10;
+    padding: 20px 24px 0;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .logo {
+    font-family: 'Black Han Sans', sans-serif; font-size: 22px;
+    color: var(--red); letter-spacing: -1px;
+    text-shadow: 0 0 20px rgba(255,53,53,0.4);
+  }
+
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--muted);
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 4px 10px; border-radius: 20px;
+  }
+  .live-dot {
+    width: 6px; height: 6px; background: var(--red);
+    border-radius: 50%; animation: blink 1.2s infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  main {
+    position: relative; z-index: 10;
+    max-width: 480px; margin: 0 auto;
+    padding: 16px 20px 100px;
+  }
+
+  .title-section { text-align: center; padding: 30px 0 24px; }
+
+  .big-title {
+    font-family: 'Black Han Sans', sans-serif;
+    font-size: clamp(42px, 10vw, 64px); line-height: 1;
+    color: var(--text); animation: titlePulse 3s ease-in-out infinite;
+  }
+  .big-title span { color: var(--red); }
+
+  @keyframes titlePulse {
+    0%,100% { text-shadow: 0 0 40px rgba(255,53,53,0.3); }
+    50% { text-shadow: 0 0 60px rgba(255,53,53,0.6); }
+  }
+
+  .subtitle { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+  .room-tabs {
+    display: flex; gap: 6px; overflow-x: auto; padding: 0 0 4px;
+    scrollbar-width: none; margin-bottom: 16px;
+  }
+  .room-tabs::-webkit-scrollbar { display: none; }
+
+  .room-tab {
+    flex-shrink: 0; padding: 7px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 12px;
+    font-family: 'Noto Sans KR', sans-serif;
+    cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .room-tab.active { border-color: var(--red); color: var(--red); background: rgba(255,53,53,0.08); }
+  .room-tab:hover { border-color: rgba(255,53,53,0.5); color: var(--text); }
+
+  .jonber-zone {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px 20px; text-align: center;
+    margin-bottom: 16px; position: relative; overflow: hidden;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .jonber-zone::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 100%, rgba(139,0,0,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .character-wrap {
+    font-size: 72px; line-height: 1; margin-bottom: 12px;
+    display: inline-block; animation: sweat 2s ease-in-out infinite;
+  }
+  @keyframes sweat {
+    0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); }
+  }
+  .jonber-zone.pressing .character-wrap {
+    transform: scale(0.9) rotate(-5deg);
+    filter: hue-rotate(10deg) brightness(0.8);
+  }
+
+  .jonber-text {
+    font-family: 'Black Han Sans', sans-serif; font-size: 18px;
+    color: var(--text); margin-bottom: 4px;
+  }
+  .jonber-hint { font-size: 11px; color: var(--muted); }
+  .jonber-count {
+    position: absolute; top: 14px; right: 16px;
+    font-family: 'Black Han Sans', sans-serif; font-size: 13px; color: var(--red);
+  }
+
+  .float-text {
+    position: fixed; pointer-events: none;
+    font-family: 'Black Han Sans', sans-serif; font-size: 20px;
+    color: var(--red); z-index: 999;
+    animation: floatUp 1.2s ease-out forwards;
+    text-shadow: 0 0 10px rgba(255,53,53,0.5);
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-80px) scale(0.8); opacity: 0; }
+  }
+
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 10px; text-align: center;
+  }
+  .stat-value {
+    font-family: 'Black Han Sans', sans-serif; font-size: 18px;
+    color: var(--red); display: block; line-height: 1; margin-bottom: 4px;
+  }
+  .stat-value.green { color: var(--green); }
+  .stat-label { font-size: 10px; color: var(--muted); line-height: 1.2; }
+
+  .water-meter {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 16px;
+  }
+  .water-label {
+    font-size: 11px; color: var(--muted); margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .water-label span { font-family: 'Black Han Sans', sans-serif; font-size: 14px; color: var(--text); }
+  .water-bar {
+    height: 8px; background: var(--surface2); border-radius: 4px;
+    overflow: hidden; margin-bottom: 8px;
+  }
+  .water-fill {
+    height: 100%; background: linear-gradient(90deg, var(--dark-red), var(--red));
+    border-radius: 4px; transition: width 0.6s ease; position: relative;
+  }
+  .water-fill::after {
+    content: ''; position: absolute; right: 0; top: 0; width: 4px; height: 100%;
+    background: rgba(255,255,255,0.4); border-radius: 0 4px 4px 0;
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .water-options { display: flex; gap: 6px; flex-wrap: wrap; }
+  .water-btn {
+    padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--muted); font-size: 11px;
+    font-family: 'Noto Sans KR', sans-serif; cursor: pointer; transition: all 0.15s;
+  }
+  .water-btn:hover, .water-btn.selected {
+    border-color: var(--red); color: var(--red); background: rgba(255,53,53,0.1);
+  }
+
+  .chat-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; overflow: hidden; margin-bottom: 16px;
+  }
+  .chat-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .chat-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .online-count { font-size: 11px; color: var(--green); display: flex; align-items: center; gap: 4px; }
+  .online-dot { width: 5px; height: 5px; background: var(--green); border-radius: 50%; }
+  .chat-messages {
+    height: 220px; overflow-y: auto; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+  .chat-msg { display: flex; gap: 8px; animation: msgIn 0.3s ease; }
+  @keyframes msgIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .msg-avatar { font-size: 18px; flex-shrink: 0; width: 28px; text-align: center; }
+  .msg-body { flex: 1; }
+  .msg-nick { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+  .msg-text { font-size: 13px; color: var(--text); line-height: 1.5; word-break: break-all; }
+  .chat-input-row { display: flex; border-top: 1px solid var(--border); }
+  .chat-input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-size: 13px;
+    font-family: 'Noto Sans KR', sans-serif; padding: 12px 14px;
+  }
+  .chat-input::placeholder { color: var(--muted); }
+  .chat-send {
+    background: var(--red); border: none; color: white; padding: 0 16px;
+    font-size: 13px; font-family: 'Black Han Sans', sans-serif; cursor: pointer;
+  }
+  .chat-send:hover { opacity: 0.85; }
+
+  .quote-card {
+    background: linear-gradient(135deg, rgba(139,0,0,0.15), rgba(26,26,38,0.8));
+    border: 1px solid rgba(255,53,53,0.2); border-radius: 12px;
+    padding: 16px; margin-bottom: 16px; position: relative; overflow: hidden;
+  }
+  .quote-card::before {
+    content: '"'; position: absolute; top: -10px; left: 10px;
+    font-size: 80px; font-family: 'Black Han Sans', sans-serif;
+    color: rgba(255,53,53,0.1); line-height: 1;
+  }
+  .quote-text { font-size: 13px; color: var(--text); line-height: 1.7; margin-bottom: 8px; position: relative; z-index: 1; }
+  .quote-author { font-size: 11px; color: var(--muted); text-align: right; }
+  .quote-refresh {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    font-size: 11px; font-family: 'Noto Sans KR', sans-serif; padding: 4px 10px;
+    border-radius: 6px; cursor: pointer; float: right; margin-top: 4px;
+  }
+  .quote-refresh:hover { border-color: var(--red); color: var(--red); }
+
+  .badge-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+  }
+  .badge-title { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    padding: 6px 12px; border-radius: 20px; font-size: 11px;
+    border: 1px solid var(--border); color: var(--muted);
+    display: flex; align-items: center; gap: 4px; transition: all 0.3s;
+  }
+  .badge.unlocked {
+    border-color: var(--gold); color: var(--gold);
+    background: rgba(245,197,24,0.08); box-shadow: 0 0 12px rgba(245,197,24,0.15);
+  }
+
+  .ripple {
+    position: fixed; border-radius: 50%; border: 2px solid var(--red);
+    width: 20px; height: 20px; pointer-events: none; z-index: 998;
+    animation: rippleOut 0.6s ease-out forwards; transform: translate(-50%, -50%);
+  }
+  @keyframes rippleOut {
+    from { width: 20px; height: 20px; opacity: 0.8; }
+    to { width: 80px; height: 80px; opacity: 0; }
+  }
+
+  .fng {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .fng-meter {
+    width: 54px; height: 54px; border-radius: 50%;
+    background: conic-gradient(var(--red) 0% 72%, var(--surface2) 72% 100%);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .fng-inner {
+    width: 36px; height: 36px; background: var(--surface); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Black Han Sans', sans-serif; font-size: 13px; color: var(--red);
+  }
+  .fng-info { flex: 1; }
+  .fng-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .fng-value { font-family: 'Black Han Sans', sans-serif; font-size: 18px; color: var(--red); }
+  .fng-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(10,10,15,0.95); backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border); padding: 12px 20px;
+    display: flex; gap: 8px; z-index: 100;
+  }
+  .jonber-btn {
+    flex: 1; background: var(--red); color: white; border: none;
+    border-radius: 12px; padding: 14px;
+    font-family: 'Black Han Sans', sans-serif; font-size: 16px;
+    cursor: pointer; transition: all 0.1s; position: relative; overflow: hidden;
+  }
+  .jonber-btn:active { transform: scale(0.97); opacity: 0.9; }
+  .jonber-btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 60%);
+  }
+  .share-btn {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 12px; padding: 14px 18px; font-size: 16px; cursor: pointer;
+  }
+  .share-btn:hover { border-color: var(--red); }
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay">
+  <div class="loading-emoji">😤</div>
+  <div class="loading-text">존버 기록 불러오는 중...</div>
+</div>
+
+<div class="save-toast" id="saveToast">💾 저장됨</div>
+<div id="candle-bg"></div>
+
+<header>
+  <div class="logo">📉 존버실</div>
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    <span id="onlineCount">2,847명</span> 존버중
+  </div>
+</header>
+
+<main>
+  <div class="title-section">
+    <div class="big-title">다같이<br><span>존버</span>하자</div>
+    <div class="subtitle">손가락이 팔리기 전까지는 팔면 안 된다</div>
+  </div>
+
+  <div class="room-tabs">
+    <button class="room-tab active" onclick="selectRoom(this, '코인방')">💎 코인방</button>
+    <button class="room-tab" onclick="selectRoom(this, '주식방')">📈 주식방</button>
+    <button class="room-tab" onclick="selectRoom(this, '선물방')">🔥 선물방</button>
+    <button class="room-tab" onclick="selectRoom(this, '청담동방')">💰 청담동방</button>
+    <button class="room-tab" onclick="selectRoom(this, '침묵의방')">🤫 침묵의방</button>
+  </div>
+
+  <div class="jonber-zone" id="jonberZone"
+    onmousedown="startPress(event)" onmouseup="endPress()"
+    ontouchstart="startPress(event)" ontouchend="endPress()">
+    <div class="jonber-count">×<span id="pressCount">0</span></div>
+    <div class="character-wrap" id="character">😤</div>
+    <div class="jonber-text">꾹 눌러서 존버하기</div>
+    <div class="jonber-hint">버티면 언젠간 오른다</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="stat-value" id="totalDisplay">—</span>
+      <span class="stat-label">전체 누적<br>존버 횟수</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value green">-23%</span>
+      <span class="stat-label">평균<br>물린 비율</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="myDisplay">—</span>
+      <span class="stat-label">내 누적<br>존버 횟수</span>
+    </div>
+  </div>
+
+  <div class="water-meter">
+    <div class="water-label">
+      나 얼마나 물렸어?
+      <span id="waterPercent">선택 안함</span>
+    </div>
+    <div class="water-bar">
+      <div class="water-fill" id="waterFill" style="width:0%"></div>
+    </div>
+    <div class="water-options">
+      <button class="water-btn" onclick="setWater(this,'-10%',20)">-10%</button>
+      <button class="water-btn" onclick="setWater(this,'-20%',40)">-20%</button>
+      <button class="water-btn" onclick="setWater(this,'-30%',60)">-30%</button>
+      <button class="water-btn" onclick="setWater(this,'-50%',80)">-50%</button>
+      <button class="water-btn" onclick="setWater(this,'-70%',95)">-70%+</button>
+      <button class="water-btn" onclick="setWater(this,'전재산🪦',100)">전재산🪦</button>
+    </div>
+  </div>
+
+  <div class="fng">
+    <div class="fng-meter"><div class="fng-inner">72</div></div>
+    <div class="fng-info">
+      <div class="fng-label">공포 탐욕 지수 (시뮬레이션)</div>
+      <div class="fng-value">극도의 공포 😱</div>
+      <div class="fng-sub">지금이 바닥일지도... 아닐 수도 있고</div>
+    </div>
+  </div>
+
+  <div class="quote-card">
+    <button class="quote-refresh" onclick="refreshQuote()">새 명언</button>
+    <div class="quote-text" id="quoteText">"주식시장은 조급한 사람의 돈을 인내심 있는 사람에게 이전하는 장치다."</div>
+    <div class="quote-author" id="quoteAuthor">— 워런 버핏</div>
+  </div>
+
+  <div class="badge-section">
+    <div class="badge-title">존버 뱃지 — 누적 클릭으로 달성</div>
+    <div class="badges">
+      <div class="badge" id="badge1">🌱 새싹 투자자</div>
+      <div class="badge" id="badge2">💦 물린 개미</div>
+      <div class="badge" id="badge3">🔥 화염 존버</div>
+      <div class="badge" id="badge4">💀 좀비 존버</div>
+      <div class="badge" id="badge5">🏆 존버의 신</div>
+    </div>
+  </div>
+
+  <div class="chat-section">
+    <div class="chat-header">
+      <div class="chat-title">💬 익명 채팅</div>
+      <div class="online-count">
+        <div class="online-dot"></div>
+        <span id="chatOnline">2,847</span>명
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-row">
+      <input class="chat-input" id="chatInput" placeholder="소근소근... (Enter)" maxlength="80" onkeydown="handleKey(event)">
+      <button class="chat-send" onclick="sendMessage()">전송</button>
+    </div>
+  </div>
+</main>
+
+<div class="bottom-bar">
+  <button class="jonber-btn" onclick="jonberClick(event)">📉 존버 클릭</button>
+  <button class="share-btn" onclick="shareJonber()">📤</button>
+</div>
+
+<script>
+// ── 상태 ──
+let myJonber = 0;
+let totalJonber = 1247891;
+let currentWater = { text: '선택 안함', pct: 0 };
+let pressInterval = null;
+let isPressing = false;
+let saveTimer = null;
+
+// ── localStorage 헬퍼 ──
+function lsGet(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+function lsSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
+// ── 초기 로드 ──
+function loadData() {
+  const personal = lsGet('jonber-personal');
+  if (personal) {
+    myJonber = personal.myJonber || 0;
+    currentWater = personal.water || { text: '선택 안함', pct: 0 };
+  }
+
+  const total = lsGet('jonber-total');
+  if (total?.total) totalJonber = total.total;
+
+  renderAll();
+
+  const overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('hidden');
+  setTimeout(() => overlay.remove(), 500);
+}
+
+function renderAll() {
+  const chars = ['😤','😰','😭','🤯','💀','🥵','😡','🫠'];
+  document.getElementById('pressCount').textContent = myJonber.toLocaleString();
+  document.getElementById('myDisplay').textContent = myJonber.toLocaleString();
+  document.getElementById('totalDisplay').textContent = totalJonber.toLocaleString();
+  document.getElementById('character').textContent = chars[Math.min(Math.floor(myJonber/20), chars.length-1)];
+
+  if (currentWater.pct > 0) {
+    document.getElementById('waterPercent').textContent = currentWater.text;
+    document.getElementById('waterFill').style.width = currentWater.pct + '%';
+    document.querySelectorAll('.water-btn').forEach(btn => {
+      if (btn.textContent.trim() === currentWater.text) btn.classList.add('selected');
+    });
+  }
+
+  checkBadges();
+}
+
+// ── 저장 (디바운스) ──
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    lsSet('jonber-personal', { myJonber, water: currentWater });
+    lsSet('jonber-total', { total: totalJonber });
+    showToast();
+  }, 1500);
+}
+
+function showToast() {
+  const t = document.getElementById('saveToast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+// ── 배경 캔들 ──
+(function() {
+  const bg = document.getElementById('candle-bg');
+  for (let i = 0; i < 20; i++) {
+    const c = document.createElement('div');
+    c.className = 'falling-candle';
+    c.style.cssText = `left:${Math.random()*100}%;height:${Math.random()*30+10}px;
+      animation-duration:${Math.random()*6+4}s;animation-delay:${Math.random()*8}s;
+      width:${Math.random()>0.5?6:4}px;`;
+    bg.appendChild(c);
+  }
+})();
+
+// ── 방 선택 ──
+function selectRoom(el, room) {
+  document.querySelectorAll('.room-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  addSys(`📍 ${room}에 입장했습니다.`);
+}
+
+// ── 존버 클릭 ──
+const floatTexts = ['버텨...','존버!','팔지마','곧 오른다','믿어야해','🙏','존버는 승리한다','간다!!','버텨!!!','손 떼!!!'];
+const chars = ['😤','😰','😭','🤯','💀','🥵','😡','🫠'];
+
+function jonberClick(event) {
+  myJonber++;
+  totalJonber++;
+
+  document.getElementById('pressCount').textContent = myJonber.toLocaleString();
+  document.getElementById('myDisplay').textContent = myJonber.toLocaleString();
+  document.getElementById('totalDisplay').textContent = totalJonber.toLocaleString();
+  document.getElementById('character').textContent = chars[Math.min(Math.floor(myJonber/20), chars.length-1)];
+
+  const x = event.clientX || window.innerWidth/2;
+  const y = event.clientY || window.innerHeight/2;
+
+  const txt = document.createElement('div');
+  txt.className = 'float-text';
+  txt.textContent = floatTexts[Math.floor(Math.random()*floatTexts.length)];
+  txt.style.left = (x-30)+'px'; txt.style.top = (y-20)+'px';
+  document.body.appendChild(txt);
+  setTimeout(() => txt.remove(), 1200);
+
+  const rpl = document.createElement('div');
+  rpl.className = 'ripple';
+  rpl.style.left = x+'px'; rpl.style.top = y+'px';
+  document.body.appendChild(rpl);
+  setTimeout(() => rpl.remove(), 600);
+
+  checkBadges();
+  scheduleSave();
+}
+
+function checkBadges() {
+  [{id:'badge1',n:10},{id:'badge2',n:50},{id:'badge3',n:150},{id:'badge4',n:500},{id:'badge5',n:1000}]
+    .forEach(({id,n}) => { if (myJonber>=n) document.getElementById(id).classList.add('unlocked'); });
+}
+
+function startPress(e) {
+  if (e.cancelable) e.preventDefault();
+  isPressing = true;
+  document.getElementById('jonberZone').classList.add('pressing');
+  pressInterval = setInterval(() => {
+    if (isPressing) jonberClick({clientX: window.innerWidth/2, clientY: window.innerHeight/2});
+  }, 200);
+}
+function endPress() {
+  isPressing = false;
+  document.getElementById('jonberZone').classList.remove('pressing');
+  clearInterval(pressInterval);
+}
+
+// ── 물린 비율 ──
+function setWater(el, text, pct) {
+  document.querySelectorAll('.water-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('waterPercent').textContent = text;
+  document.getElementById('waterFill').style.width = pct + '%';
+  currentWater = { text, pct };
+  const msgs = {
+    '-10%':'그 정도면 양호한 거야 😅',
+    '-20%':'아직 버틸 만하지...?',
+    '-30%':'손이 근질거리지 않아?',
+    '-50%':'멘탈 관리 잘 하고 있어? 💪',
+    '-70%':'당신은 이미 존버의 경지...',
+    '전재산🪦':'🪦 ...같이 버텨봐'
+  };
+  addSys(msgs[text] || '');
+  scheduleSave();
+}
+
+// ── 명언 ──
+const quotes = [
+  {text:'"주식시장은 조급한 사람의 돈을 인내심 있는 사람에게 이전하는 장치다."',author:'— 워런 버핏'},
+  {text:'"시장을 예측하는 것보다 시장에 머무는 것이 더 중요하다."',author:'— 피터 린치'},
+  {text:'"모두가 탐욕스러울 때 두려워하고, 모두가 두려워할 때 탐욕스러워라."',author:'— 워런 버핏'},
+  {text:'"팔지 않으면 손실이 아니다... 라고 말하면 기분이 좀 나아져?"',author:'— 존버실 명언'},
+  {text:'"바닥은 항상 한 층 더 아래에 있었다."',author:'— 익명의 트레이더'},
+  {text:'"다음 달 오를 것이라 확신한다. 작년에도 그렇게 생각했지만."',author:'— 개미의 일기'},
+  {text:'"존버는 승리한다. 단, 아직 파산하지 않은 경우에 한해."',author:'— 존버실 명언'},
+];
+let quoteIdx = 0;
+function refreshQuote() {
+  quoteIdx = (quoteIdx+1) % quotes.length;
+  document.getElementById('quoteText').textContent = quotes[quoteIdx].text;
+  document.getElementById('quoteAuthor').textContent = quotes[quoteIdx].author;
+}
+
+// ── 채팅 ──
+const nicks = ['익명곰돌이','코린이999','물린개미','손못팜','버티기장인','존버왕','멘탈갑','10배기다림','낙관주의자','지금팔면바보'];
+const avts = ['🐻','🐹','🦊','🐸','🐧','🦁','🐼','🐯','🦄','🐮'];
+
+function addMsg(nick, avi, text, sys=false) {
+  const c = document.getElementById('chatMessages');
+  const el = document.createElement('div');
+  el.className = 'chat-msg';
+  el.innerHTML = sys
+    ? `<div style="font-size:11px;color:var(--muted);text-align:center;width:100%;padding:2px 0;">${text}</div>`
+    : `<div class="msg-avatar">${avi}</div><div class="msg-body"><div class="msg-nick">${nick}</div><div class="msg-text">${text}</div></div>`;
+  c.appendChild(el);
+  c.scrollTop = c.scrollHeight;
+}
+function addSys(t) { if(t) addMsg('','',t,true); }
+
+function handleKey(e) { if (e.key==='Enter') sendMessage(); }
+function sendMessage() {
+  const inp = document.getElementById('chatInput');
+  const t = inp.value.trim(); if (!t) return;
+  addMsg('나','😤',t); inp.value='';
+  setTimeout(() => {
+    const reacts = ['ㅇㅇ 나도','진짜...','공감 100','버텨요 🙏','같이 존버해요','내 얘기야 이거','화이팅!!','다음 달은 진짜 감'];
+    addMsg(
+      nicks[Math.floor(Math.random()*nicks.length)],
+      avts[Math.floor(Math.random()*avts.length)],
+      reacts[Math.floor(Math.random()*reacts.length)]
+    );
+  }, 800+Math.random()*1500);
+}
+
+[{n:'물린개미',a:'🐹',t:'비트 언제 올라요... 제발'},
+ {n:'존버왕',a:'🦁',t:'3년 물린 내가 할 말은 아니지만 버텨'},
+ {n:'코린이999',a:'🐸',t:'오늘도 차트 안 보기 성공 ㅎ'},
+ {n:'버티기장인',a:'🐻',t:'30% 물렸는데 마음이 편안해졌어요 이상함'},
+ {n:'낙관주의자',a:'🦄',t:'다음 달은 진짜 간다'}]
+.forEach((m,i) => setTimeout(()=>addMsg(m.n,m.a,m.t), i*300));
+
+const autoM = [
+  ['손못팜','🐯','오늘 -5% 더 맞음 ㅋㅋ 해탈했어'],
+  ['10배기다림','🐮','목표가 왔을 때 팔 수 있을까...'],
+  ['멘탈갑','🐼','존버하다가 잠들었는데 더 떨어져있음 ㅎ'],
+  ['지금팔면바보','🦊','이 닉네임으로 방어 중입니다'],
+  ['버티기장인','🐻','2년 존버 중. 이제 차트도 안 봄'],
+  ['익명곰돌이','🐹','우리 같이 버텨봅시다 🙏'],
+];
+let aIdx = 0;
+setInterval(() => {
+  const m = autoM[aIdx++ % autoM.length];
+  addMsg(m[0],m[1],m[2]);
+  const cnt = (2847+Math.floor(Math.random()*100)-50).toLocaleString();
+  document.getElementById('onlineCount').textContent = cnt+'명';
+  document.getElementById('chatOnline').textContent = cnt;
+}, 5000);
+
+// ── 공유 ──
+function shareJonber() {
+  const t = `나 지금 존버실에서 존버 중 😤\n물린 비율: ${currentWater.text}\n내 누적 존버: ${myJonber.toLocaleString()}회\n같이 존버해요 👇`;
+  if (navigator.share) navigator.share({ title:'존버실', text:t });
+  else navigator.clipboard.writeText(t).then(()=>alert('클립보드에 복사됐어요! 🙏'));
+}
+
+// ── 시작 ──
+loadData();
+</script>
+</body>
+</html>
